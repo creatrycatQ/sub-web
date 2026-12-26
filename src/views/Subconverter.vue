@@ -473,19 +473,20 @@ export default {
         shortTypes: {
           "v1.mk": "https://v1.mk/short",
           "d1.mk": "https://d1.mk/short",
-          "dlj.tf": "https://dlj.tf/short",
-          "suo.yt": "https://suo.yt/short",
-          "sub.cm": "https://sub.cm/short",
         },
         customBackend: {
-          "本地自建后端【127.0.0.1:25500】": "http://127.0.0.1:25500/sub",
-          "肥羊增强型后端【vless reality+anytls】": "https://api.v1.mk",
-          "肥羊备用后端【vless reality+anytls】": "https://url.v1.mk",
+          "Aethersailor增强型后端【推荐·VLESS/HY2/Mihomo/Sing-Box】": "https://api.asailor.org",
+          "CM负载均衡后端【VLESS/HY2】": "https://subapi.cmliussss.net",
+          "SubConverters公共后端【VLESS/HY2】": "https://subconverters.com",
+          "sub-web官方原版后端【仅经典协议】": "https://api.wcc.best",
+          "本地自建后端【127.0.0.1:25500】": "http://127.0.0.1:25500",
         },
         backendOptions: [
-          {value: "http://127.0.0.1:25500/sub"},
-          {value: "https://api.v1.mk"},
-          {value: "https://url.v1.mk"},
+          {value: "https://api.asailor.org"},
+          {value: "https://subapi.cmliussss.net"},
+          {value: "https://subconverters.com"},
+          {value: "https://api.wcc.best"},
+          {value: "http://127.0.0.1:25500"},
         ],
         remoteConfig: [
           {
@@ -885,7 +886,7 @@ export default {
       form: {
         sourceSubUrl: "",
         clientType: "",
-        customBackend: this.getUrlParam() == "" ? "https://api.v1.mk" : this.getUrlParam(),
+        customBackend: this.getUrlParam() == "" ? defaultBackend : this.getUrlParam(),
         shortType: "https://v1.mk/short",
         remoteConfig: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online_Full_NoAuto.ini",
         excludeRemarks: "",
@@ -1062,6 +1063,7 @@ export default {
           this.form.customBackend === ""
               ? defaultBackend
               : this.form.customBackend;
+      backend = this.normalizeBackendUrl(backend);
       let sourceSub = this.form.sourceSubUrl;
       sourceSub = sourceSub.replace(/(\n|\r|\n\r)/g, "|");
       this.customSubUrl =
@@ -1399,17 +1401,46 @@ export default {
             this.loading2 = false;
           })
     },
+    normalizeBackendUrl(url) {
+      if (!url) return "";
+      return url.trim().replace(/\/sub\??$/i, "").replace(/\/+$/, "");
+    },
     getBackendVersion() {
+      const backend = this.normalizeBackendUrl(
+          this.form.customBackend === "" ? defaultBackend : this.form.customBackend
+      );
+      if (!backend) {
+        this.$message.error("请先填写或选择一个 SubConverter 后端地址！");
+        return;
+      }
       this.$axios
-          .get(
-              this.form.customBackend + "/version"
-          )
+          .get(backend + "/version")
           .then(res => {
-            this.backendVersion = res.data.replace(/backend\n$/gm, "");
+            if (typeof res.data !== "string" || !/subconverter/i.test(res.data) || /<html/i.test(res.data)) {
+              this.$message.error("后端返回的版本信息异常，该后端可能不可用！");
+              return;
+            }
+            this.backendVersion = res.data.replace(/backend\n$/gm, "").trim();
             this.backendVersion = this.backendVersion.replace("subconverter", "SubConverter");
-            let a = this.form.customBackend.indexOf("api.v1.mk") !== -1 || this.form.customBackend.indexOf("url.v1.mk") !== -1;
-            let b = this.form.customBackend.indexOf("127.0.0.1") !== -1;
-            a ? this.$message.success(`${this.backendVersion}` + "肥羊负载均衡增强版后端，已屏蔽免费节点池（会返回403），额外支持Vless Reality/Encryption/xhttp+AnyTLS+TUIC+Mieru订阅转换") : b ? this.$message.success(`${this.backendVersion}` + "本地局域网自建版后端") : this.$message.success(`${this.backendVersion}` + "官方原版后端不支持vless/hysteria/anytls等订阅转换");
+            const isExtended =
+                backend.indexOf("api.asailor.org") !== -1 ||
+                /extended/i.test(this.backendVersion);
+            const isEnhanced =
+                backend.indexOf("subapi.cmliussss.net") !== -1 ||
+                backend.indexOf("subconverters.com") !== -1 ||
+                /v0\.9\.9|v2\./i.test(this.backendVersion);
+            const isLocal =
+                backend.indexOf("127.0.0.1") !== -1 ||
+                backend.indexOf("localhost") !== -1;
+            if (isExtended) {
+              this.$message.success(`${this.backendVersion} 增强扩展后端，支持 VLESS Reality / Hysteria2 / Mihomo / Sing-Box 订阅转换`);
+            } else if (isEnhanced) {
+              this.$message.success(`${this.backendVersion} 增强版公共后端，支持 VLESS Reality / Hysteria2 订阅转换`);
+            } else if (isLocal) {
+              this.$message.success(`${this.backendVersion} 本地局域网自建版后端`);
+            } else {
+              this.$message.success(`${this.backendVersion} 官方原版后端（不支持 VLESS / Hysteria2 等新协议）`);
+            }
           })
           .catch(() => {
             this.$message.error("请求SubConverter版本号返回数据失败，该后端不可用！");
